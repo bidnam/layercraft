@@ -1,0 +1,410 @@
+/* Meridian Brand Strategy — Styles */
+
+/* ===== Reset & Base ===== */
+*,
+*::before,
+*::after {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+:root {
+  --color-bg-dark: #0a0a0f;
+  --color-bg-light: #f7f7f8;
+  --color-bg-alt: #111118;
+  --color-text-primary: #ffffff;
+  --color-text-secondary: rgba(255, 255, 255, 0.7);
+  --color-text-dark: #1a1a2e;
+  --color-text-dark-secondary: #555;
+  --color-accent: #4361ee;
+  --color-accent-glow: rgba(67, 97, 238, 0.15);
+  --color-border: rgba(255, 255, 255, 0.08);
+  --color-border-dark: rgba(0, 0, 0, 0.08);
+
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+    sans-serif;
+  --font-serif: 'Georgia', 'Times New Roman', serif;
+
+  --max-width: 1200px;
+  --section-padding: 120px 0;
+  --content-padding: 0 48px;
+}
+
+html {
+  font-size: 16px;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: var(--font-sans);
+  line-height: 1.6;
+  color: var(--color-text-dark);
+  background: var(--color-bg-dark);
+}
+
+img {
+  max-width: 100%;
+  display: block;
+}
+
+/* ===== Typography ===== */
+h1, h2, h3 {
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+/* ===== Layout ===== */
+.section-inner {
+  max-width: var(--max-width);
+  margin: 0 auto;
+  padding: var(--content-padding);
+}
+
+/* ===== Hero ===== */
+.hero {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-bg-dark);
+  position: relative;
+  overflow: hidden;
+  padding: 80px 48px;
+}
+
+.hero::before {
+  content: '';
+  position: absolute;
+  top: -50%;
+  left: -50%;
+  width: 200%;
+  height: 200%;
+  background: radial-gradient(
+    ellipse at 30% 50%,
+    var(--color-accent-glow) 0%,
+    transparent 50%
+  );
+  pointer-events: none;
+}
+
+.hero-content {
+  position: relative;
+  z-index: 1;
+  max-width: 800px;
+  text-align: center;
+}
+
+.hero-label {
+  display: inline-block;
+  font-size: 0.8rem;
+  font-weight: 500;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--color-accent);
+  margin-bottom: 32px;
+  padding: 6px 16px;
+  border: 1px solid rgba(67, 97, 238, 0.3);
+  border-radius: 100px;
+}
+
+.hero h1 {
+  font-size: 4.5rem;
+  color: var(--color-text-primary);
+  margin-bottom: 28px;
+  letter-spacing: -0.03em;
+}
+
+.hero p {
+  font-size: 1.25rem;
+  color: var(--color-text-secondary);
+  max-width: 600px;
+  margin: 0 auto;
+  line-height: 1.7;
+}
+
+/* ===== Dark Sections ===== */
+.section-dark {
+  background: var(--color-bg-dark);
+  color: var(--color-text-primary);
+  padding: var(--section-padding);
+}
+
+.section-dark .section-heading {
+  font-size: 2.5rem;
+  color: var(--color-text-primary);
+  margin-bottom: 48px;
+}
+
+.section-dark .section-body {
+  font-size: 1.15rem;
+  color: var(--color-text-secondary);
+  max-width: 720px;
+  line-height: 1.8;
+}
+
+.section-dark .section-body em,
+.section-dark .section-body strong {
+  color: var(--color-text-primary);
+}
+
+/* ===== Light Sections ===== */
+.section-light {
+  background: var(--color-bg-light);
+  color: var(--color-text-dark);
+  padding: var(--section-padding);
+}
+
+.section-light .section-heading {
+  font-size: 2.5rem;
+  color: var(--color-text-dark);
+  margin-bottom: 24px;
+}
+
+.section-light .section-body {
+  font-size: 1.15rem;
+  color: var(--color-text-dark-secondary);
+  max-width: 720px;
+  line-height: 1.8;
+}
+
+.section-light .section-body strong {
+  color: var(--color-text-dark);
+}
+
+/* ===== Pullquote ===== */
+.pullquote {
+  font-family: var(--font-serif);
+  font-size: 1.5rem;
+  font-style: italic;
+  line-height: 1.6;
+  margin: 56px 0;
+  padding-left: 32px;
+  position: relative;
+  max-width: 640px;
+}
+
+.section-dark .pullquote {
+  color: rgba(255, 255, 255, 0.85);
+  border-left: 3px solid var(--color-accent);
+}
+
+.section-light .pullquote {
+  color: var(--color-text-dark);
+  border-left: 3px solid var(--color-accent);
+}
+
+/* ===== Approach Grid ===== */
+.approach-intro {
+  font-size: 1.15rem;
+  color: var(--color-text-dark-secondary);
+  max-width: 720px;
+  line-height: 1.8;
+  margin-bottom: 64px;
+}
+
+.approach-intro strong {
+  color: var(--color-text-dark);
+}
+
+.approach-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 40px;
+}
+
+.approach-card {
+  padding: 40px 32px;
+  background: #ffffff;
+  border: 1px solid var(--color-border-dark);
+  border-radius: 16px;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.approach-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.08);
+}
+
+.approach-card-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--color-accent-glow);
+  color: var(--color-accent);
+  font-size: 0.85rem;
+  font-weight: 600;
+  margin-bottom: 20px;
+}
+
+.approach-card h3 {
+  font-size: 1.25rem;
+  color: var(--color-text-dark);
+  margin-bottom: 12px;
+}
+
+.approach-card p {
+  font-size: 0.95rem;
+  color: var(--color-text-dark-secondary);
+  line-height: 1.7;
+}
+
+/* ===== Alt Dark Section ===== */
+.section-alt-dark {
+  background: var(--color-bg-alt);
+  color: var(--color-text-primary);
+  padding: var(--section-padding);
+}
+
+.section-alt-dark .section-heading {
+  font-size: 2.5rem;
+  color: var(--color-text-primary);
+  margin-bottom: 48px;
+}
+
+.section-alt-dark .section-body {
+  font-size: 1.15rem;
+  color: var(--color-text-secondary);
+  max-width: 720px;
+  line-height: 1.8;
+}
+
+.section-alt-dark .section-body strong {
+  color: var(--color-text-primary);
+}
+
+.section-alt-dark .pullquote {
+  color: rgba(255, 255, 255, 0.85);
+  border-left: 3px solid var(--color-accent);
+}
+
+/* ===== CTA Section ===== */
+.section-cta {
+  background: var(--color-bg-dark);
+  padding: var(--section-padding);
+  text-align: center;
+}
+
+.section-cta .section-heading {
+  font-size: 2.5rem;
+  color: var(--color-text-primary);
+  margin-bottom: 32px;
+}
+
+.section-cta .section-body {
+  font-size: 1.15rem;
+  color: var(--color-text-secondary);
+  max-width: 640px;
+  margin: 0 auto 48px;
+  line-height: 1.8;
+}
+
+.section-cta .section-body strong {
+  color: var(--color-text-primary);
+}
+
+.cta-button {
+  display: inline-block;
+  font-size: 1rem;
+  font-weight: 500;
+  color: #ffffff;
+  background: var(--color-accent);
+  padding: 16px 40px;
+  border-radius: 100px;
+  text-decoration: none;
+  letter-spacing: 0.01em;
+  transition: background 0.2s ease, transform 0.15s ease;
+  cursor: pointer;
+  border: none;
+}
+
+.cta-button:hover {
+  background: #3451d1;
+  transform: translateY(-2px);
+}
+
+/* ===== Scroll Animations ===== */
+.lc-fade-in {
+  opacity: 0;
+  transform: translateY(32px);
+  transition: opacity 0.7s ease, transform 0.7s ease;
+}
+
+.lc-fade-in.lc-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* ===== Responsive ===== */
+@media (max-width: 1024px) {
+  .approach-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 28px;
+  }
+}
+
+@media (max-width: 768px) {
+  :root {
+    --section-padding: 80px 0;
+    --content-padding: 0 24px;
+  }
+
+  .hero {
+    min-height: auto;
+    padding: 120px 24px 80px;
+  }
+
+  .hero h1 {
+    font-size: 2.75rem;
+  }
+
+  .hero p {
+    font-size: 1.1rem;
+  }
+
+  .section-dark .section-heading,
+  .section-light .section-heading,
+  .section-alt-dark .section-heading,
+  .section-cta .section-heading {
+    font-size: 2rem;
+  }
+
+  .approach-grid {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+
+  .pullquote {
+    font-size: 1.25rem;
+    margin: 40px 0;
+  }
+}
+
+@media (max-width: 375px) {
+  .hero h1 {
+    font-size: 2.25rem;
+  }
+
+  .hero p {
+    font-size: 1rem;
+  }
+}
+
+/* ===== Footer ===== */
+.footer {
+  background: var(--color-bg-dark);
+  padding: 40px 48px;
+  text-align: center;
+  border-top: 1px solid var(--color-border);
+}
+
+.footer p {
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.35);
+}

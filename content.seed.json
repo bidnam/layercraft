@@ -1,0 +1,131 @@
+{
+  "_meta": {
+    "title": "Meridian — Brand Strategy",
+    "createdAt": "2026-02-26T00:00:00Z",
+    "version": "1.0.0"
+  },
+  "hero": {
+    "_label": "Hero",
+    "_order": 1,
+    "headline": {
+      "_label": "Headline",
+      "_type": "text",
+      "_maxLength": 60,
+      "value": "Meridian Brand Strategy"
+    },
+    "subheadline": {
+      "_label": "Subheadline",
+      "_type": "text",
+      "_maxLength": 120,
+      "value": "A strategic framework for positioning Meridian as the definitive leader in sustainable innovation."
+    }
+  },
+  "challenge": {
+    "_label": "The Challenge",
+    "_order": 2,
+    "heading": {
+      "_label": "Section Heading",
+      "_type": "text",
+      "_maxLength": 50,
+      "value": "The Challenge"
+    },
+    "body": {
+      "_label": "Body Copy",
+      "_type": "richtext",
+      "_maxLength": 600,
+      "value": "Meridian operates in a market where legacy players dominate mindshare and emerging competitors move fast on narrative. The brand has exceptional substance — deep expertise, proven results, a culture of rigor — but its external presence doesn't match its internal reality. The gap between what Meridian <em>is</em> and what the market <em>perceives</em> is the core strategic problem."
+    },
+    "pullquote": {
+      "_label": "Pull Quote",
+      "_type": "text",
+      "_maxLength": 140,
+      "value": "The gap between substance and perception is where brand strategy lives."
+    }
+  },
+  "approach": {
+    "_label": "Our Approach",
+    "_order": 3,
+    "heading": {
+      "_label": "Section Heading",
+      "_type": "text",
+      "_maxLength": 50,
+      "value": "Our Approach"
+    },
+    "intro": {
+      "_label": "Introduction",
+      "_type": "richtext",
+      "_maxLength": 400,
+      "value": "We built the Meridian strategy around three reinforcing pillars — each one strengthening the others. This isn't a rebrand. It's a <strong>repositioning</strong> grounded in what already makes Meridian exceptional."
+    },
+    "pillars": {
+      "_label": "Strategy Pillars",
+      "_type": "group",
+      "_repeatable": true,
+      "_min": 1,
+      "_max": 6,
+      "_itemLabel": "Pillar",
+      "_template": {
+        "title": { "_label": "Title", "_type": "text", "_maxLength": 40 },
+        "desc": { "_label": "Description", "_type": "richtext", "_maxLength": 200 }
+      },
+      "items": [
+        {
+          "title": { "value": "Narrative Architecture" },
+          "desc": { "value": "Define the core story — who Meridian is, what it stands for, and why it matters now. A messaging framework that scales from elevator pitch to keynote." }
+        },
+        {
+          "title": { "value": "Visual Identity System" },
+          "desc": { "value": "Evolve the visual language to reflect Meridian's ambition. Not a logo swap — a comprehensive system that signals sophistication and forward momentum." }
+        },
+        {
+          "title": { "value": "Market Activation" },
+          "desc": { "value": "Take the repositioned brand to market through targeted channels — thought leadership, strategic partnerships, and a digital presence that commands attention." }
+        }
+      ]
+    }
+  },
+  "insight": {
+    "_label": "Key Insight",
+    "_order": 4,
+    "heading": {
+      "_label": "Section Heading",
+      "_type": "text",
+      "_maxLength": 50,
+      "value": "The Insight"
+    },
+    "body": {
+      "_label": "Body Copy",
+      "_type": "richtext",
+      "_maxLength": 500,
+      "value": "Meridian's greatest asset isn't a product or a patent — it's the <strong>trust</strong> built over two decades of delivering results. The strategy doesn't invent a new story. It amplifies the one that already exists, sharpens it for today's market, and gives it a visual and verbal language worthy of the substance behind it."
+    },
+    "pullquote": {
+      "_label": "Pull Quote",
+      "_type": "text",
+      "_maxLength": 140,
+      "value": "We don't invent the story. We find it, sharpen it, and give it the stage it deserves."
+    }
+  },
+  "next": {
+    "_label": "Next Steps",
+    "_order": 5,
+    "heading": {
+      "_label": "Section Heading",
+      "_type": "text",
+      "_maxLength": 50,
+      "value": "What Comes Next"
+    },
+    "body": {
+      "_label": "Body Copy",
+      "_type": "richtext",
+      "_maxLength": 400,
+      "value": "Phase one is complete — the strategic foundation is set. Next, we move into execution: visual identity development, messaging toolkit creation, and activation planning. Every deliverable maps back to the strategic pillars outlined above."
+    },
+    "cta": {
+      "_label": "Call to Action",
+      "_type": "text",
+      "_maxLength": 50,
+      "value": "Let's Build What's Next"
+    }
+  }
+}

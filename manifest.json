@@ -1,0 +1,8 @@
+{
+  "name": "meridian-brand-strategy",
+  "title": "Meridian — Brand Strategy",
+  "version": "1.0.0",
+  "layercraft": "0.1.0",
+  "entry": "index.html",
+  "content": "content.seed.json"
+}
