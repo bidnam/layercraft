@@ -18,6 +18,7 @@ const state = {
   firebase: null,
   _lastWrite: null,
   _editor: null,
+  _commentMode: null,
   _shadowRoot: null,
   _debouncer: null,
   _previewReady: false,
@@ -337,6 +338,11 @@ function handleRemoteChanges(remoteContent) {
   if (state._editor) {
     state._editor.update(state.content);
   }
+
+  // Update comment mode elements if active
+  if (state._commentMode) {
+    state._commentMode.update(state.elements);
+  }
 }
 
 // --- Shadow DOM + Toolbar ---
@@ -387,7 +393,7 @@ function renderToolbar(shadowRoot, onModeChange) {
       <span>Edit</span>
     </button>
     <div class="lc-toolbar-divider"></div>
-    <button class="lc-toolbar-btn disabled lc-toolbar-tooltip" data-mode="comment" data-tooltip="Coming soon">
+    <button class="lc-toolbar-btn" data-mode="comment">
       ${commentIcon}
       <span>Comment</span>
     </button>
@@ -400,8 +406,6 @@ function renderToolbar(shadowRoot, onModeChange) {
   toolbar.querySelectorAll('[data-mode]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const mode = btn.dataset.mode;
-      if (mode === 'comment') return; // disabled
-
       toolbar.querySelectorAll('.lc-toolbar-btn').forEach((b) => b.classList.remove('active'));
       btn.classList.add('active');
       onModeChange(mode);
@@ -485,17 +489,38 @@ function pushGroupUpdateToPreview(groupKey) {
 async function switchMode(mode) {
   if (state.mode === mode) return;
   log(`Switching to ${mode} mode`);
+
+  // Exit the current mode first
+  if (state.mode === 'edit') exitEditMode();
+  if (state.mode === 'comment') exitCommentMode();
+
   state.mode = mode;
 
   if (mode === 'edit') {
     await enterEditMode();
-  } else {
-    exitEditMode();
+  } else if (mode === 'comment') {
+    await enterCommentMode();
   }
 }
 
 async function enterEditMode() {
   const { createEditor, createDebouncedSaver } = await import('./editor.js');
+
+  // Fetch comment data for inline badges
+  let commentsByField = null;
+  if (state.firebase) {
+    try {
+      const { fetchComments } = await import('./comments.js');
+      const comments = await fetchComments(state.firebase.db, experienceId);
+      commentsByField = {};
+      for (const c of comments) {
+        if (!commentsByField[c.targetKey]) commentsByField[c.targetKey] = [];
+        commentsByField[c.targetKey].push({ author: c.author, text: c.text, resolved: c.resolved });
+      }
+    } catch {
+      // Comment fetch failed — proceed without badges
+    }
+  }
 
   const debouncer = createDebouncedSaver(500);
   state._debouncer = debouncer;
@@ -503,6 +528,7 @@ async function enterEditMode() {
   const editor = createEditor({
     shadowRoot: state._shadowRoot,
     content: state.content,
+    commentsByField,
     onFieldChange: (key, value) => {
       // Update main page DOM
       updateField(key, value);
@@ -608,6 +634,28 @@ function exitEditMode() {
   updateSaveStatus('idle');
 }
 
+// --- Comment Mode ---
+
+async function enterCommentMode() {
+  const { createCommentMode, fetchCommentCounts } = await import('./comments.js');
+
+  const commentMode = createCommentMode({
+    shadowRoot: state._shadowRoot,
+    elements: state.elements,
+    db: state.firebase?.db || null,
+    experienceId,
+  });
+
+  state._commentMode = commentMode;
+}
+
+function exitCommentMode() {
+  if (state._commentMode) {
+    state._commentMode.destroy();
+    state._commentMode = null;
+  }
+}
+
 // --- Keyboard Shortcuts ---
 
 function setupKeyboardShortcuts(onModeChange) {
@@ -619,6 +667,9 @@ function setupKeyboardShortcuts(onModeChange) {
     } else if (e.key === '2' || e.code === 'Digit2') {
       e.preventDefault();
       onModeChange('edit');
+    } else if (e.key === '3' || e.code === 'Digit3') {
+      e.preventDefault();
+      onModeChange('comment');
     }
   });
 }
@@ -766,6 +817,17 @@ async function init() {
       saveMeta: state.firebase
         ? (meta) => saveMeta(state.firebase.db, experienceId, meta)
         : () => warn('Firebase not configured — meta save skipped'),
+      // Comment API (lazy-loaded)
+      async saveComment(data) {
+        const { saveComment } = await import('./comments.js');
+        if (state.firebase) return saveComment(state.firebase.db, experienceId, data);
+        warn('Firebase not configured — comment save skipped');
+      },
+      async fetchComments() {
+        const { fetchComments } = await import('./comments.js');
+        if (state.firebase) return fetchComments(state.firebase.db, experienceId);
+        return [];
+      },
       state,
       _lastWrite: null,
     };

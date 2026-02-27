@@ -36,6 +36,32 @@ function createDebouncedSaver(delay = 500) {
   };
 }
 
+// ===== Comment Badge (read-only, for Edit mode) =====
+
+function CommentBadge({ comments }) {
+  const [expanded, setExpanded] = useState(false);
+
+  if (!comments || comments.length === 0) return null;
+
+  return html`
+    <div>
+      <button class="lc-comment-badge" onClick=${(e) => { e.preventDefault(); setExpanded(!expanded); }}>
+        ${'💬'} ${comments.length}
+      </button>
+      ${expanded && html`
+        <div class="lc-comment-badge-list">
+          ${comments.map((c, i) => html`
+            <div key=${i} class="lc-comment-badge-item ${c.resolved ? 'resolved' : ''}">
+              <span class="lc-comment-badge-item-author">${c.author}</span>
+              <span class="lc-comment-badge-item-text">${c.text}</span>
+            </div>
+          `)}
+        </div>
+      `}
+    </div>
+  `;
+}
+
 // ===== Character Counter =====
 
 function CharCounter({ current, max }) {
@@ -48,7 +74,7 @@ function CharCounter({ current, max }) {
 
 // ===== Text Field =====
 
-function TextField({ fieldKey, field, onChange }) {
+function TextField({ fieldKey, field, onChange, commentData }) {
   const [value, setValue] = useState(field.value || '');
 
   // Sync if external value changes
@@ -74,13 +100,14 @@ function TextField({ fieldKey, field, onChange }) {
         maxLength=${field._maxLength || undefined}
       />
       <${CharCounter} current=${value.length} max=${field._maxLength} />
+      <${CommentBadge} comments=${commentData} />
     </div>
   `;
 }
 
 // ===== Rich Text Field =====
 
-function RichTextField({ fieldKey, field, onChange }) {
+function RichTextField({ fieldKey, field, onChange, commentData }) {
   const editorRef = useRef(null);
   const [charCount, setCharCount] = useState(0);
 
@@ -144,13 +171,14 @@ function RichTextField({ fieldKey, field, onChange }) {
         ></div>
       </div>
       <${CharCounter} current=${charCount} max=${field._maxLength} />
+      <${CommentBadge} comments=${commentData} />
     </div>
   `;
 }
 
 // ===== Group Item =====
 
-function GroupItem({ sectionKey, groupKey, index, item, template, totalItems, min, onFieldChange, onGroupChange }) {
+function GroupItem({ sectionKey, groupKey, index, item, template, totalItems, min, onFieldChange, onGroupChange, commentsByField }) {
   const [expanded, setExpanded] = useState(false);
 
   const fullGroupKey = `${sectionKey}.${groupKey}`;
@@ -222,6 +250,7 @@ function GroupItem({ sectionKey, groupKey, index, item, template, totalItems, mi
                 fieldKey=${fullKey}
                 field=${field}
                 onChange=${onFieldChange}
+                commentData=${commentsByField?.[fullKey]}
               />`;
             }
             return html`<${TextField}
@@ -229,6 +258,7 @@ function GroupItem({ sectionKey, groupKey, index, item, template, totalItems, mi
               fieldKey=${fullKey}
               field=${field}
               onChange=${onFieldChange}
+              commentData=${commentsByField?.[fullKey]}
             />`;
           })}
         </div>
@@ -239,7 +269,7 @@ function GroupItem({ sectionKey, groupKey, index, item, template, totalItems, mi
 
 // ===== Group Field =====
 
-function GroupField({ sectionKey, groupKey, groupData, onFieldChange, onGroupChange }) {
+function GroupField({ sectionKey, groupKey, groupData, onFieldChange, onGroupChange, commentsByField }) {
   const items = groupData.items || [];
   const template = groupData._template || {};
   const label = groupData._label || groupKey;
@@ -269,6 +299,7 @@ function GroupField({ sectionKey, groupKey, groupData, onFieldChange, onGroupCha
             min=${min}
             onFieldChange=${onFieldChange}
             onGroupChange=${onGroupChange}
+            commentsByField=${commentsByField}
           />
         `)}
       </div>
@@ -286,7 +317,7 @@ function GroupField({ sectionKey, groupKey, groupData, onFieldChange, onGroupCha
 
 // ===== Section Group =====
 
-function SectionGroup({ sectionKey, section, onFieldChange, onGroupChange }) {
+function SectionGroup({ sectionKey, section, onFieldChange, onGroupChange, commentsByField }) {
   const [collapsed, setCollapsed] = useState(false);
 
   const label = section._label || sectionKey;
@@ -318,6 +349,7 @@ function SectionGroup({ sectionKey, section, onFieldChange, onGroupChange }) {
               groupData=${field}
               onFieldChange=${onFieldChange}
               onGroupChange=${onGroupChange}
+              commentsByField=${commentsByField}
             />`;
           }
 
@@ -328,6 +360,7 @@ function SectionGroup({ sectionKey, section, onFieldChange, onGroupChange }) {
               fieldKey=${fullKey}
               field=${field}
               onChange=${onFieldChange}
+              commentData=${commentsByField?.[fullKey]}
             />`;
           }
           return html`<${TextField}
@@ -335,6 +368,7 @@ function SectionGroup({ sectionKey, section, onFieldChange, onGroupChange }) {
             fieldKey=${fullKey}
             field=${field}
             onChange=${onFieldChange}
+            commentData=${commentsByField?.[fullKey]}
           />`;
         })}
       </div>
@@ -380,7 +414,7 @@ function EditorNamePrompt({ onSubmit }) {
 
 // ===== Edit Panel =====
 
-function EditPanel({ content, onFieldChange, onGroupChange, onRevert, saveStatus }) {
+function EditPanel({ content, onFieldChange, onGroupChange, onRevert, saveStatus, commentsByField }) {
   if (!content) return null;
 
   // Sort sections by _order
@@ -405,6 +439,7 @@ function EditPanel({ content, onFieldChange, onGroupChange, onRevert, saveStatus
               section=${section}
               onFieldChange=${onFieldChange}
               onGroupChange=${onGroupChange}
+              commentsByField=${commentsByField}
             />
           `
         )}
@@ -423,6 +458,7 @@ export function createEditor({
   onRevert,
   onReady,
   saveStatus,
+  commentsByField: initialComments,
 }) {
   const container = document.createElement('div');
   container.className = 'lc-edit-layout';
@@ -430,6 +466,7 @@ export function createEditor({
 
   let editorName = localStorage.getItem('layercraft_editor_name');
   let readyFired = false;
+  let commentsByField = initialComments || null;
 
   function renderEditor() {
     if (!editorName) {
@@ -454,6 +491,7 @@ export function createEditor({
           onGroupChange=${onGroupChange}
           onRevert=${onRevert}
           saveStatus=${saveStatus}
+          commentsByField=${commentsByField}
         />
         <div class="lc-preview-container">
           <iframe id="lc-preview-iframe" class="lc-preview-iframe"></iframe>
@@ -475,6 +513,10 @@ export function createEditor({
     getEditorName: () => editorName,
     update(newContent) {
       content = newContent;
+      renderEditor();
+    },
+    updateCommentData(newCommentsByField) {
+      commentsByField = newCommentsByField;
       renderEditor();
     },
     destroy() {
