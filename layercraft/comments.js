@@ -243,7 +243,7 @@ function CommentThread({ comment, isActive, onSelect, onResolve, onReply }) {
   `;
 }
 
-function CommentSidebar({ comments, activeCommentId, showResolved, onToggleResolved, onSelectComment, onResolve, onReply, firebaseConnected }) {
+function CommentSidebar({ comments, activeCommentId, showResolved, onToggleResolved, onSelectComment, onResolve, onReply, firebaseConnected, onClose }) {
   const listRef = useRef(null);
 
   const visibleComments = showResolved
@@ -276,6 +276,11 @@ function CommentSidebar({ comments, activeCommentId, showResolved, onToggleResol
           >
             ${showResolved ? 'Hide' : 'Show'} resolved
           </button>
+          ${onClose && html`
+            <button class="lc-sidebar-close" onClick=${onClose} aria-label="Close sidebar">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+            </button>
+          `}
         </div>
       </div>
       ${!firebaseConnected && html`
@@ -306,7 +311,7 @@ function CommentSidebar({ comments, activeCommentId, showResolved, onToggleResol
 
 // ===== Pin Overlay =====
 
-function PinOverlay({ comments, elements, activeCommentId, showResolved, onPinClick }) {
+function PinOverlay({ comments, elements, activeCommentId, showResolved, onPinClick, onPinPositions }) {
   const [positions, setPositions] = useState([]);
   const rafRef = useRef(null);
 
@@ -349,6 +354,15 @@ function PinOverlay({ comments, elements, activeCommentId, showResolved, onPinCl
       }
     }
     setPositions(pins);
+
+    // Report pin positions to parent
+    if (onPinPositions) {
+      const posMap = new Map();
+      for (const p of pins) {
+        posMap.set(p.id, { x: p.x, y: p.y });
+      }
+      onPinPositions(posMap);
+    }
   }, [comments, elements, showResolved]);
 
   useEffect(() => {
@@ -385,7 +399,7 @@ function PinOverlay({ comments, elements, activeCommentId, showResolved, onPinCl
 
 // ===== Comment Popover =====
 
-function CommentPopover({ targetKey, position, onPost, onCancel }) {
+function CommentPopover({ targetKey, position, onPost, onCancel, sidebarOpen }) {
   const [text, setText] = useState('');
   const textareaRef = useRef(null);
 
@@ -411,9 +425,9 @@ function CommentPopover({ targetKey, position, onPost, onCancel }) {
     }
   };
 
-  // Smart positioning: keep within viewport, avoid sidebar (320px from right)
+  // Smart positioning: keep within viewport, avoid sidebar if open
   const style = {};
-  const availableRight = window.innerWidth - 320; // sidebar width
+  const availableRight = sidebarOpen ? window.innerWidth - 320 : window.innerWidth;
   if (position.x + 310 > availableRight) {
     style.right = `${window.innerWidth - position.x + 10}px`;
   } else {
@@ -466,6 +480,140 @@ function HighlightOverlay({ targetRect, flash }) {
   `;
 }
 
+// ===== Connector SVG =====
+
+function ConnectorSVG({ pinPos, cardPos }) {
+  if (!pinPos || !cardPos) return null;
+
+  return html`
+    <svg class="lc-connector-svg" width="100%" height="100%">
+      <line
+        x1=${pinPos.x}
+        y1=${pinPos.y}
+        x2=${cardPos.x}
+        y2=${cardPos.y}
+        stroke="var(--lc-accent)"
+        stroke-width="1.5"
+        stroke-dasharray="4 3"
+        opacity="0.5"
+      />
+    </svg>
+  `;
+}
+
+// ===== Inline Comment Card =====
+
+function InlineCommentCard({ comment, pinPos, onClose, onResolve, onReply, onPositionChange }) {
+  const [cardPos, setCardPos] = useState(() => {
+    // Initial position: to the right and slightly above the pin
+    const x = Math.min(pinPos.x + 40, window.innerWidth - 320);
+    const y = Math.max(20, Math.min(pinPos.y - 20, window.innerHeight - 400));
+    return { x, y };
+  });
+  const [isDragging, setIsDragging] = useState(false);
+  const [showReplyInput, setShowReplyInput] = useState(false);
+  const dragOffset = useRef({ x: 0, y: 0 });
+  const headerRef = useRef(null);
+
+  // Notify parent of position for SVG connector
+  useEffect(() => {
+    if (onPositionChange) onPositionChange(cardPos);
+  }, [cardPos]);
+
+  // Reset position when comment changes
+  useEffect(() => {
+    const x = Math.min(pinPos.x + 40, window.innerWidth - 320);
+    const y = Math.max(20, Math.min(pinPos.y - 20, window.innerHeight - 400));
+    setCardPos({ x, y });
+    setShowReplyInput(false);
+  }, [comment.id]);
+
+  // Drag handlers
+  useEffect(() => {
+    if (!isDragging) return;
+
+    const handleMouseMove = (e) => {
+      const newX = e.clientX - dragOffset.current.x;
+      const newY = e.clientY - dragOffset.current.y;
+      setCardPos({ x: newX, y: newY });
+    };
+
+    const handleMouseUp = () => {
+      setIsDragging(false);
+    };
+
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', handleMouseUp);
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, [isDragging]);
+
+  const handleMouseDown = (e) => {
+    e.preventDefault();
+    dragOffset.current = {
+      x: e.clientX - cardPos.x,
+      y: e.clientY - cardPos.y,
+    };
+    setIsDragging(true);
+  };
+
+  const handleReply = (text) => {
+    onReply(text);
+    setShowReplyInput(false);
+  };
+
+  const closeIcon = html`<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 4l8 8M12 4l-8 8"/></svg>`;
+
+  return html`
+    <div
+      class="lc-inline-card"
+      style="left:${cardPos.x}px;top:${cardPos.y}px;"
+      onClick=${(e) => e.stopPropagation()}
+    >
+      <div
+        ref=${headerRef}
+        class="lc-inline-card-header ${isDragging ? 'dragging' : ''}"
+        onMouseDown=${handleMouseDown}
+      >
+        <span class="lc-inline-card-drag-handle">⠿</span>
+        <span class="lc-inline-card-author">${comment.author}</span>
+        <span class="lc-inline-card-time">${timeAgo(comment.createdAt)}</span>
+        <button class="lc-inline-card-close" onClick=${(e) => { e.stopPropagation(); onClose(); }}>
+          ${closeIcon}
+        </button>
+      </div>
+      <div class="lc-inline-card-body">
+        <div class="lc-comment-card-target">${comment.targetKey}</div>
+        <div class="lc-comment-card-text">${comment.text}</div>
+        <div class="lc-comment-card-actions">
+          ${comment.resolved
+            ? html`<button class="lc-comment-action-btn unresolve" onClick=${() => onResolve(false)}>Unresolve</button>`
+            : html`<button class="lc-comment-action-btn resolve" onClick=${() => onResolve(true)}>Resolve</button>`
+          }
+        </div>
+        ${comment.replies.length > 0 && html`
+          <div class="lc-comment-replies" style="margin-top:8px;border-radius:var(--lc-radius);overflow:hidden;">
+            ${comment.replies.map((r) => html`<${ReplyCard} key=${r.id} reply=${r} />`)}
+          </div>
+        `}
+        ${showReplyInput
+          ? html`<div style="margin-top:8px;"><${ReplyInput} onSubmit=${handleReply} /></div>`
+          : html`
+            <div class="lc-comment-card-actions" style="padding-top:4px;">
+              <button
+                class="lc-comment-action-btn"
+                onClick=${() => setShowReplyInput(true)}
+              >Reply</button>
+            </div>
+          `
+        }
+      </div>
+    </div>
+  `;
+}
+
 // ===== Author Name Prompt (reuses editor pattern) =====
 
 function CommentNamePrompt({ onSubmit }) {
@@ -504,18 +652,26 @@ function CommentNamePrompt({ onSubmit }) {
 
 // ===== Main Comment Mode App =====
 
-function CommentApp({ elements, db, experienceId, authorName, onAuthorSet }) {
+function CommentApp({ elements, db, experienceId, authorName, onAuthorSet, onCommentsChange, sidebarOpen, onToggleSidebar }) {
   const [comments, setComments] = useState([]);
   const [activeCommentId, setActiveCommentId] = useState(null);
+  const [expandedCommentId, setExpandedCommentId] = useState(null);
   const [showResolved, setShowResolved] = useState(false);
   const [popover, setPopover] = useState(null); // { targetKey, position }
   const [hoverRect, setHoverRect] = useState(null);
   const [flashRect, setFlashRect] = useState(null);
+  const [pinPositions, setPinPositions] = useState(new Map());
+  const [cardPosition, setCardPosition] = useState(null); // current card pos for SVG
 
   const unsubRef = useRef(null);
   const listenersRef = useRef([]);
 
   const firebaseConnected = !!db;
+
+  // Sync comments to parent whenever they change
+  useEffect(() => {
+    if (onCommentsChange) onCommentsChange(comments);
+  }, [comments]);
 
   // Subscribe to comments
   useEffect(() => {
@@ -671,6 +827,7 @@ function CommentApp({ elements, db, experienceId, authorName, onAuthorSet }) {
 
   const handleSelectComment = (comment) => {
     setActiveCommentId(comment.id);
+    setExpandedCommentId(comment.id);
     // Scroll page to target element
     const el = elements.get(comment.targetKey);
     if (el && el.isConnected) {
@@ -684,7 +841,30 @@ function CommentApp({ elements, db, experienceId, authorName, onAuthorSet }) {
 
   const handlePinClick = (commentId) => {
     setActiveCommentId(commentId);
+    // Toggle inline card — clicking same pin closes, different pin switches
+    setExpandedCommentId((prev) => prev === commentId ? null : commentId);
   };
+
+  const handleCloseInlineCard = () => {
+    setExpandedCommentId(null);
+    setCardPosition(null);
+  };
+
+  const handleCardPositionChange = (pos) => {
+    setCardPosition(pos);
+  };
+
+  const handlePinPositions = useCallback((posMap) => {
+    setPinPositions(posMap);
+    // Auto-close inline card if its pin scrolled out of viewport
+    if (expandedCommentId) {
+      const pinPos = posMap.get(expandedCommentId);
+      if (!pinPos || pinPos.y < 0 || pinPos.y > window.innerHeight || pinPos.x < 0 || pinPos.x > window.innerWidth) {
+        setExpandedCommentId(null);
+        setCardPosition(null);
+      }
+    }
+  }, [expandedCommentId]);
 
   const handleClickOutside = () => {
     setActiveCommentId(null);
@@ -694,6 +874,20 @@ function CommentApp({ elements, db, experienceId, authorName, onAuthorSet }) {
     return html`<${CommentNamePrompt} onSubmit=${onAuthorSet} />`;
   }
 
+  // Find expanded comment object and its pin position
+  const expandedComment = expandedCommentId
+    ? comments.find((c) => c.id === expandedCommentId)
+    : null;
+  const expandedPinPos = expandedCommentId
+    ? pinPositions.get(expandedCommentId)
+    : null;
+
+  // Compute connector line endpoints
+  const connectorPinPos = expandedPinPos || null;
+  const connectorCardPos = cardPosition
+    ? { x: cardPosition.x, y: cardPosition.y + 60 } // left-edge, vertically centered-ish
+    : null;
+
   return html`
     <${PinOverlay}
       comments=${comments}
@@ -701,42 +895,60 @@ function CommentApp({ elements, db, experienceId, authorName, onAuthorSet }) {
       activeCommentId=${activeCommentId}
       showResolved=${showResolved}
       onPinClick=${handlePinClick}
+      onPinPositions=${handlePinPositions}
     />
     <${HighlightOverlay} targetRect=${hoverRect} />
     <${HighlightOverlay} targetRect=${flashRect} flash=${true} />
+    <${ConnectorSVG}
+      pinPos=${connectorPinPos}
+      cardPos=${connectorCardPos}
+    />
+    ${expandedComment && expandedPinPos && html`
+      <${InlineCommentCard}
+        key=${expandedComment.id}
+        comment=${expandedComment}
+        pinPos=${expandedPinPos}
+        onClose=${handleCloseInlineCard}
+        onResolve=${(resolved) => handleResolve(expandedComment.id, resolved)}
+        onReply=${(text) => handleReply(expandedComment.id, text)}
+        onPositionChange=${handleCardPositionChange}
+      />
+    `}
     ${popover && html`
       <${CommentPopover}
         targetKey=${popover.targetKey}
         position=${popover.position}
         onPost=${handlePostComment}
         onCancel=${() => setPopover(null)}
+        sidebarOpen=${sidebarOpen}
       />
     `}
-    <${CommentSidebar}
-      comments=${comments}
-      activeCommentId=${activeCommentId}
-      showResolved=${showResolved}
-      onToggleResolved=${() => setShowResolved(!showResolved)}
-      onSelectComment=${handleSelectComment}
-      onResolve=${handleResolve}
-      onReply=${handleReply}
-      firebaseConnected=${firebaseConnected}
-    />
+    ${sidebarOpen && html`
+      <${CommentSidebar}
+        comments=${comments}
+        activeCommentId=${activeCommentId}
+        showResolved=${showResolved}
+        onToggleResolved=${() => setShowResolved(!showResolved)}
+        onSelectComment=${handleSelectComment}
+        onResolve=${handleResolve}
+        onReply=${handleReply}
+        firebaseConnected=${firebaseConnected}
+        onClose=${onToggleSidebar}
+      />
+    `}
   `;
 }
 
 // ===== Factory: createCommentMode =====
 
-export function createCommentMode({ shadowRoot, elements, db, experienceId }) {
+export function createCommentMode({ shadowRoot, elements, db, experienceId, onCommentsChange, onToggleSidebar }) {
   const container = document.createElement('div');
   container.className = 'lc-comment-layout';
   shadowRoot.appendChild(container);
 
   let authorName = localStorage.getItem('layercraft_editor_name');
-
-  // Add padding to body for sidebar
+  let sidebarOpen = false;
   const prevPaddingRight = document.body.style.paddingRight;
-  document.body.style.paddingRight = '320px';
 
   function renderApp() {
     render(
@@ -745,6 +957,11 @@ export function createCommentMode({ shadowRoot, elements, db, experienceId }) {
         db=${db}
         experienceId=${experienceId}
         authorName=${authorName}
+        onCommentsChange=${onCommentsChange}
+        sidebarOpen=${sidebarOpen}
+        onToggleSidebar=${() => {
+          if (onToggleSidebar) onToggleSidebar();
+        }}
         onAuthorSet=${(name) => {
           authorName = name;
           log('Comment author set:', name);
@@ -760,13 +977,26 @@ export function createCommentMode({ shadowRoot, elements, db, experienceId }) {
   return {
     container,
     getAuthorName: () => authorName,
+    isSidebarOpen: () => sidebarOpen,
     update(newElements) {
       elements = newElements;
+      renderApp();
+    },
+    toggleSidebar() {
+      sidebarOpen = !sidebarOpen;
+      // Smooth body padding transition
+      document.body.style.transition = 'padding-right 0.35s cubic-bezier(0.16, 1, 0.3, 1)';
+      if (sidebarOpen) {
+        document.body.style.paddingRight = '320px';
+      } else {
+        document.body.style.paddingRight = prevPaddingRight;
+      }
       renderApp();
     },
     destroy() {
       render(null, container);
       container.remove();
+      document.body.style.transition = 'padding-right 0.35s cubic-bezier(0.16, 1, 0.3, 1)';
       document.body.style.paddingRight = prevPaddingRight;
     },
   };

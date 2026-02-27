@@ -19,6 +19,8 @@ const state = {
   _lastWrite: null,
   _editor: null,
   _commentMode: null,
+  _commentOverlay: false, // comment layer toggle (persists across mode switches)
+  _comments: [],          // in-memory comment cache (shared across modes)
   _shadowRoot: null,
   _debouncer: null,
   _previewReady: false,
@@ -375,7 +377,7 @@ function createShadowHost() {
   return shadowRoot;
 }
 
-function renderToolbar(shadowRoot, onModeChange) {
+function renderToolbar(shadowRoot, onModeChange, onToggleComment) {
   const toolbar = document.createElement('div');
   toolbar.className = 'lc-toolbar';
 
@@ -383,19 +385,23 @@ function renderToolbar(shadowRoot, onModeChange) {
   const editIcon = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M11.5 1.5l3 3L5 14H2v-3L11.5 1.5z"/></svg>`;
   const commentIcon = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 2h12v9H5l-3 3V2z"/></svg>`;
 
+  const listIcon = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 4h12M2 8h12M2 12h12"/></svg>`;
+
   toolbar.innerHTML = `
     <button class="lc-toolbar-btn active" data-mode="view">
       ${viewIcon}
       <span>View</span>
     </button>
+    <button class="lc-toolbar-toggle" data-action="toggle-comment" aria-pressed="false" aria-label="Comments">
+      ${commentIcon}
+    </button>
+    <button class="lc-toolbar-toggle lc-sidebar-toggle" data-action="toggle-sidebar" aria-label="Comment list" style="display:none">
+      ${listIcon}
+    </button>
+    <div class="lc-toolbar-divider"></div>
     <button class="lc-toolbar-btn" data-mode="edit">
       ${editIcon}
       <span>Edit</span>
-    </button>
-    <div class="lc-toolbar-divider"></div>
-    <button class="lc-toolbar-btn" data-mode="comment">
-      ${commentIcon}
-      <span>Comment</span>
     </button>
     <div class="lc-save-status" style="display:none">
       <span class="lc-save-dot"></span>
@@ -403,6 +409,7 @@ function renderToolbar(shadowRoot, onModeChange) {
     </div>
   `;
 
+  // Mode buttons (View / Edit) — mutually exclusive
   toolbar.querySelectorAll('[data-mode]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const mode = btn.dataset.mode;
@@ -410,6 +417,18 @@ function renderToolbar(shadowRoot, onModeChange) {
       btn.classList.add('active');
       onModeChange(mode);
     });
+  });
+
+  // Comment toggle — independent overlay
+  const commentToggle = toolbar.querySelector('[data-action="toggle-comment"]');
+  commentToggle.addEventListener('click', () => {
+    onToggleComment();
+  });
+
+  // Sidebar toggle
+  const sidebarToggle = toolbar.querySelector('[data-action="toggle-sidebar"]');
+  sidebarToggle.addEventListener('click', () => {
+    toggleSidebarFromApp();
   });
 
   shadowRoot.appendChild(toolbar);
@@ -492,14 +511,68 @@ async function switchMode(mode) {
 
   // Exit the current mode first
   if (state.mode === 'edit') exitEditMode();
-  if (state.mode === 'comment') exitCommentMode();
 
   state.mode = mode;
 
   if (mode === 'edit') {
+    // Auto-hide comment overlay when entering edit (but remember it was on)
+    if (state._commentMode) {
+      exitCommentMode();
+    }
     await enterEditMode();
-  } else if (mode === 'comment') {
+  } else if (mode === 'view') {
+    // Restore comment overlay if it was toggled on
+    if (state._commentOverlay && !state._commentMode) {
+      await enterCommentMode();
+      updateCommentToggleUI(true);
+    }
+  }
+}
+
+// --- Comment Overlay Toggle ---
+
+async function toggleCommentOverlay() {
+  // If in edit mode, switch to view first then toggle comment on
+  if (state.mode === 'edit') {
+    // Update mode button UI
+    const toolbar = state._shadowRoot?.querySelector('.lc-toolbar');
+    if (toolbar) {
+      toolbar.querySelectorAll('.lc-toolbar-btn').forEach((b) => b.classList.remove('active'));
+      const viewBtn = toolbar.querySelector('[data-mode="view"]');
+      if (viewBtn) viewBtn.classList.add('active');
+    }
+    await switchMode('view');
+    // Now turn on the overlay
+    state._commentOverlay = true;
     await enterCommentMode();
+    updateCommentToggleUI(true);
+    return;
+  }
+
+  if (state._commentOverlay) {
+    // Turn off
+    state._commentOverlay = false;
+    exitCommentMode();
+    updateCommentToggleUI(false);
+  } else {
+    // Turn on
+    state._commentOverlay = true;
+    await enterCommentMode();
+    updateCommentToggleUI(true);
+  }
+}
+
+function updateCommentToggleUI(active) {
+  const toggle = state._shadowRoot?.querySelector('[data-action="toggle-comment"]');
+  if (!toggle) return;
+  toggle.classList.toggle('active', active);
+  toggle.setAttribute('aria-pressed', String(active));
+
+  // Show/hide sidebar toggle button
+  const sidebarToggle = state._shadowRoot?.querySelector('[data-action="toggle-sidebar"]');
+  if (sidebarToggle) {
+    sidebarToggle.style.display = active ? 'flex' : 'none';
+    if (!active) sidebarToggle.classList.remove('active');
   }
 }
 
@@ -508,18 +581,24 @@ async function enterEditMode() {
 
   // Fetch comment data for inline badges
   let commentsByField = null;
-  if (state.firebase) {
-    try {
+  try {
+    let comments = [];
+    if (state.firebase) {
       const { fetchComments } = await import('./comments.js');
-      const comments = await fetchComments(state.firebase.db, experienceId);
+      comments = await fetchComments(state.firebase.db, experienceId);
+      state._comments = comments;
+    } else {
+      comments = state._comments || [];
+    }
+    if (comments.length > 0) {
       commentsByField = {};
       for (const c of comments) {
         if (!commentsByField[c.targetKey]) commentsByField[c.targetKey] = [];
         commentsByField[c.targetKey].push({ author: c.author, text: c.text, resolved: c.resolved });
       }
-    } catch {
-      // Comment fetch failed — proceed without badges
     }
+  } catch {
+    // Comment fetch failed — proceed without badges
   }
 
   const debouncer = createDebouncedSaver(500);
@@ -637,13 +716,19 @@ function exitEditMode() {
 // --- Comment Mode ---
 
 async function enterCommentMode() {
-  const { createCommentMode, fetchCommentCounts } = await import('./comments.js');
+  const { createCommentMode } = await import('./comments.js');
 
   const commentMode = createCommentMode({
     shadowRoot: state._shadowRoot,
     elements: state.elements,
     db: state.firebase?.db || null,
     experienceId,
+    onCommentsChange: (comments) => {
+      state._comments = comments;
+    },
+    onToggleSidebar: () => {
+      toggleSidebarFromApp();
+    },
   });
 
   state._commentMode = commentMode;
@@ -654,11 +739,34 @@ function exitCommentMode() {
     state._commentMode.destroy();
     state._commentMode = null;
   }
+
+  // Clean up sidebar toggle UI
+  const sidebarToggle = state._shadowRoot?.querySelector('[data-action="toggle-sidebar"]');
+  if (sidebarToggle) {
+    sidebarToggle.style.display = 'none';
+    sidebarToggle.classList.remove('active');
+  }
+  const toolbar = state._shadowRoot?.querySelector('.lc-toolbar');
+  if (toolbar) {
+    toolbar.classList.remove('lc-toolbar-shifted');
+  }
+}
+
+function toggleSidebarFromApp() {
+  if (!state._commentMode) return;
+  state._commentMode.toggleSidebar();
+
+  const sidebarToggle = state._shadowRoot?.querySelector('[data-action="toggle-sidebar"]');
+  const toolbar = state._shadowRoot?.querySelector('.lc-toolbar');
+  const isOpen = state._commentMode.isSidebarOpen();
+
+  if (sidebarToggle) sidebarToggle.classList.toggle('active', isOpen);
+  if (toolbar) toolbar.classList.toggle('lc-toolbar-shifted', isOpen);
 }
 
 // --- Keyboard Shortcuts ---
 
-function setupKeyboardShortcuts(onModeChange) {
+function setupKeyboardShortcuts(onModeChange, onToggleComment) {
   document.addEventListener('keydown', (e) => {
     if (!e.ctrlKey || !e.shiftKey) return;
     if (e.key === '1' || e.code === 'Digit1') {
@@ -669,7 +777,7 @@ function setupKeyboardShortcuts(onModeChange) {
       onModeChange('edit');
     } else if (e.key === '3' || e.code === 'Digit3') {
       e.preventDefault();
-      onModeChange('comment');
+      onToggleComment();
     }
   });
 }
@@ -789,17 +897,25 @@ async function init() {
 
     const handleModeChange = (mode) => {
       switchMode(mode);
-      // Update toolbar active state
+      // Update toolbar mode button active state
       const toolbar = shadowRoot.querySelector('.lc-toolbar');
       if (toolbar) {
         toolbar.querySelectorAll('.lc-toolbar-btn').forEach((btn) => {
           btn.classList.toggle('active', btn.dataset.mode === mode);
         });
       }
+      // If switching to edit, hide comment toggle active state
+      if (mode === 'edit') {
+        updateCommentToggleUI(false);
+      }
     };
 
-    renderToolbar(shadowRoot, handleModeChange);
-    setupKeyboardShortcuts(handleModeChange);
+    const handleToggleComment = () => {
+      toggleCommentOverlay();
+    };
+
+    renderToolbar(shadowRoot, handleModeChange, handleToggleComment);
+    setupKeyboardShortcuts(handleModeChange, handleToggleComment);
     setupSaveGuards();
 
     // Expose API on window
